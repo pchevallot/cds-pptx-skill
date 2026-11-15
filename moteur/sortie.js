@@ -114,8 +114,18 @@ function sansOverrideMortes(contentTypes, noms) {
 }
 
 // `titres` : titres des diapositives dans l'ordre (facultatif ; sans eux, la liste de app.xml reste celle du buffer).
+// Typographie française dans le texte des diapositives : espace insécable avant « : ; ! ? »
+// et à l'intérieur des guillemets, pour qu'aucune ligne ne commence par un deux-points
+// (correction de Pascal du 15/11/2026). Appliquée au XML final : aucun motif n'y échappe.
+const typoFr = (t) => t.replace(/ ([:;!?»])/g, "\u00a0$1").replace(/« /g, "«\u00a0");
+const RE_TEXTE = /(<a:t(?:\s[^>]*)?>)([^<]*)(<\/a:t>)/g;
+const avecTypoFr = (xml) => xml.replace(RE_TEXTE, (m, debut, texte, fin) => debut + typoFr(texte) + fin);
+
 async function finaliser(buffer, meta = {}, { titres } = {}) {
   const zip = await chargerJSZip().loadAsync(buffer);
+  for (const nom of Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n))) {
+    zip.file(nom, avecTypoFr(await zip.file(nom).async("string")));
+  }
   zip.file("docProps/core.xml", coreXml(meta, new Date()));
   const app = zip.file("docProps/app.xml");
   zip.file("docProps/app.xml", appXml(app ? await app.async("string") : "<Properties></Properties>", titres));
@@ -161,4 +171,5 @@ function peutEcrire(sortie, { ecraser = false } = {}) {
   return { ok: false, raison: `${sortie} existe déjà sans empreinte (non généré par ce moteur) : relancer avec --ecraser pour le remplacer.` };
 }
 
-module.exports = { finaliser, empreinte, empreinteContenu, peutEcrire };
+module.exports = {
+  typoFr, finaliser, empreinte, empreinteContenu, peutEcrire };

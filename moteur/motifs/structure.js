@@ -28,7 +28,9 @@
 //                 grammaire.
 //   Puces         deck de séance (puce 2022, retrait 18 pt, 10 pt après chaque
 //                 paragraphe) ; ajoutés : second niveau, liste numérotée, gras
-//                 de la source, taille ajustée de 18 à 14 pt.
+//                 de la source, taille ajustée de 18 à 14 pt. Depuis le
+//                 15/11/2026 : bandes à liseré ou à pastille numérotée, centrées,
+//                 de 22 à 16 pt (voir BANDES) ; la liste reste le repli.
 //   Deux colonnes deck de séance : cartes grises à liseré bleu puis or, ombre,
 //                 titre de colonne centré (la v2 et le deck départemental
 //                 n'avaient que du texte nu). Une seule taille pour les deux
@@ -42,11 +44,12 @@
 //   Cadres        (tâche 11) colonnes à la hauteur de leur contenu (plancher de
 //                 2 pouces), tableau court grandi jusqu'à 18 pt avec des rangées
 //                 plus hautes ; colonnes et tableau centrés optiquement (40 % du
-//                 vide au-dessus). Les puces restent calées en haut.
+//                 vide au-dessus). Les puces en bandes aussi ; la liste de
+//                 repli reste calée en haut.
 
 const path = require("path");
 const g = require("../gabarit.js");
-const { largeurPt } = require("../mesure.js");
+const { largeurPt, couperLignes } = require("../mesure.js");
 
 const { W, H, COULEURS, POLICE, TAILLES } = g;
 const CM = 1 / 2.54;
@@ -202,7 +205,9 @@ function paragraphesPuces(blocs, { taille, couleur = COULEURS.GRIS_FONCE, espace
   return runs;
 }
 
-function puces(pres, d, ctx) {
+// Liste classique : repli des bandes (trop de puces, ou texte trop long pour
+// tenir en bandes), calée en haut de la zone.
+function listeClassique(d, ctx) {
   const z = ctx.zone;
   const boite = { x: z.x + 0.3, y: z.y + 0.1, w: z.w - 0.6, h: z.h - 0.2 };
   const r = g.ajusterListe(mesurables(d.blocs), { largeur: boite.w, hauteur: boite.h, ...TAILLES.puces, espace: ESPACE_PUCES });
@@ -210,6 +215,127 @@ function puces(pres, d, ctx) {
   if (!d.blocs.length) return;
   ctx.slide.addText(paragraphesPuces(d.blocs, { taille: r.taille }), {
     ...boite, margin: 0, fontFace: POLICE, valign: "top",
+  });
+}
+
+// Bandes (15/11/2026, demande de Pascal : la liste nue est « old school, pas
+// très lisible ni mise en valeur »). Une bande gris clair par puce de premier
+// niveau, ses sous-puces dedans ; liseré bleu, ou pastille bleue numérotée pour
+// une liste numérotée. Quand chaque puce commence par un terme court suivi de
+// « : », ce terme passe en gras bleu, comme le gras de la source. Taille de 22 à 16 pt,
+// une seule pour toute la diapositive ; largeur commune ajustée au plus long
+// texte ; groupe centré optiquement. Repli en liste classique au-delà de
+// MAX_BANDES puces ou si rien ne tient à la taille minimale.
+const BANDES = {
+  taille: { max: 22, min: 16 },
+  max: 7,
+  ecart: 0.16,        // entre deux bandes
+  marge: 0.17,        // haut et bas du texte dans la bande
+  liseré: 0.08,
+  pastille: 0.48,     // diamètre de la pastille numérotée
+  largeurMin: 7.5,
+  ecartSous: 4,       // points entre la tête et ses sous-puces
+};
+const RE_TERME = /^([^:*]{2,38}?) : (.+)$/;
+
+// « Terme : reste » : terme court (cinq mots au plus), sans gras de la source.
+function terme(texte) {
+  const m = String(texte).match(RE_TERME);
+  return m && !/\*\*|__/.test(texte) && m[1].trim().split(/\s+/).length <= 5 ? m : null;
+}
+
+// Terme en gras si toutes les têtes en ont un (une liste de définitions) ;
+// sinon, le gras de la source seul, pour ne pas en souligner une au hasard.
+function morceauxBande(texte, termes) {
+  const m = termes ? terme(texte) : null;
+  return m ? [{ texte: m[1], gras: true }, { texte: ` : ${m[2]}`, gras: false }] : g.morceaux(texte);
+}
+
+function groupesBandes(blocs) {
+  const groupes = [];
+  for (const b of blocs) {
+    if (b.niveau === 2 && groupes.length) groupes[groupes.length - 1].sous.push(b);
+    else groupes.push({ tete: b, sous: [] });
+  }
+  return groupes;
+}
+
+// Géométrie des bandes à une taille : null si elles ne tiennent pas en hauteur.
+function mesurerBandes(groupes, zone, taille, numerotee, termes) {
+  const largeurMax = zone.w - 0.6;
+  const gauche = numerotee ? 0.25 + BANDES.pastille + 0.3 : BANDES.liseré + 0.32;
+  const droite = 0.35;
+  const sousTaille = taille - 3;
+  const avecGras = (t) => morceauxBande(t, termes).some((m) => m.gras);
+  // Largeur commune : le plus long texte sur une ligne, bornée.
+  const naturelle = Math.max(...groupes.flatMap((gr) => [
+    largeurPt(g.sansGras(gr.tete.texte), { taille, gras: avecGras(gr.tete.texte) }) / 72,
+    ...gr.sous.map((s) => largeurPt(g.sansGras(s.texte), { taille: sousTaille }) / 72 + 0.25),
+  ]));
+  const largeur = Math.min(largeurMax, Math.max(BANDES.largeurMin, naturelle + gauche + droite + 0.05));
+  const texteW = largeur - gauche - droite;
+  const hauteurs = groupes.map((gr) => {
+    let h = g.hauteurLignes(couperLignes(g.sansGras(gr.tete.texte), texteW, { taille, gras: avecGras(gr.tete.texte) }).length, taille);
+    for (const s of gr.sous) {
+      h += BANDES.ecartSous / 72 + g.hauteurLignes(couperLignes(g.sansGras(s.texte), texteW - 0.25, { taille: sousTaille }).length, sousTaille);
+    }
+    const plancher = numerotee ? BANDES.pastille + 2 * 0.12 : 0;
+    return Math.max(h + 2 * BANDES.marge, plancher);
+  });
+  const total = hauteurs.reduce((a, b) => a + b, 0) + BANDES.ecart * (groupes.length - 1);
+  if (total > zone.h - 0.1) return null;
+  return { largeur, gauche, droite, texteW, hauteurs, total, sousTaille };
+}
+
+function puces(pres, d, ctx) {
+  const z = ctx.zone;
+  if (!d.blocs.length) return;
+  const groupes = groupesBandes(d.blocs);
+  const numerotee = groupes.every((gr) => gr.tete.numero != null);
+  const termes = groupes.length > 1 && groupes.every((gr) => terme(gr.tete.texte));
+  let taille = BANDES.taille.max;
+  let m = null;
+  if (groupes.length <= BANDES.max) {
+    for (; taille >= BANDES.taille.min && !m; taille--) m = mesurerBandes(groupes, z, taille, numerotee, termes);
+    taille++;
+  }
+  if (!m) return listeClassique(d, ctx);
+  const x = z.x + (z.w - m.largeur) / 2;
+  let y = g.hautOptique(z, m.total);
+  groupes.forEach((gr, i) => {
+    const h = m.hauteurs[i];
+    ctx.slide.addShape(pres.shapes.RECTANGLE, { x, y, w: m.largeur, h, fill: { color: COULEURS.GRIS_CLAIR }, line: { color: COULEURS.GRIS_CLAIR, width: 0 } });
+    if (numerotee) {
+      const p = BANDES.pastille;
+      ctx.slide.addShape(pres.shapes.OVAL, { x: x + 0.25, y: y + (h - p) / 2, w: p, h: p, fill: { color: COULEURS.BLEU }, line: { color: COULEURS.BLEU, width: 0 } });
+      ctx.slide.addText(String(gr.tete.numero), {
+        x: x + 0.25, y: y + (h - p) / 2, w: p, h: p, margin: 0, align: "center", valign: "middle",
+        fontFace: POLICE, fontSize: Math.min(taille, 18), bold: true, color: COULEURS.BLANC,
+      });
+    } else {
+      ctx.slide.addShape(pres.shapes.RECTANGLE, { x, y, w: BANDES.liseré, h, fill: { color: COULEURS.BLEU }, line: { color: COULEURS.BLEU, width: 0 } });
+    }
+    const runs = [];
+    const tete = morceauxBande(gr.tete.texte, termes);
+    tete.forEach((mo, j) => runs.push({
+      text: mo.texte,
+      options: { fontSize: taille, bold: mo.gras, color: mo.gras ? COULEURS.BLEU : COULEURS.GRIS_FONCE, breakLine: j === tete.length - 1 && gr.sous.length > 0 },
+    }));
+    gr.sous.forEach((s, k) => {
+      const ms = g.morceaux(s.texte);
+      ms.forEach((mo, j) => runs.push({
+        text: mo.texte,
+        options: {
+          ...(j === 0 ? { bullet: { code: "25E6", indent: 14 }, paraSpaceBefore: BANDES.ecartSous } : {}),
+          fontSize: m.sousTaille, bold: mo.gras, color: COULEURS.GRIS_FONCE,
+          breakLine: j === ms.length - 1 && k < gr.sous.length - 1,
+        },
+      }));
+    });
+    ctx.slide.addText(runs, {
+      x: x + m.gauche, y, w: m.texteW, h, margin: 0, fontFace: POLICE, valign: "middle",
+    });
+    y += h + BANDES.ecart;
   });
 }
 

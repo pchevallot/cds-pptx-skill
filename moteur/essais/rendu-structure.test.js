@@ -207,10 +207,19 @@ test("fond bleu : contact trop long, TEXTE_TROP_LONG à la ligne de la clôture"
   assert.deepStrictEqual(r.alertes.map((a) => [a.ligne, a.code]), [[4, "TEXTE_TROP_LONG"]]);
 });
 
-test("liste numérotée, niveaux et gras : numéros automatiques, astérisques retirés", async () => {
+// Bandes : une par puce de premier niveau (rectangle gris clair), sous-puces
+// dedans ; pastille numérotée pour une liste numérotée, liseré bleu sinon.
+const bandes = (xml) => (xml.match(/<a:prstGeom prst="rect">(?:(?!<\/p:sp>).)*<a:srgbClr val="F5F5F5"\/>/gs) || []).length;
+const pastilles = (xml) => (xml.match(/prst="ellipse"/g) || []).length;
+
+test("liste numérotée, niveaux et gras : bandes à pastille numérotée, astérisques retirés", async () => {
   const r = await rendu(md("# C", "## Étapes", "1. Une **première** étape", "2. Une seconde", "   - un détail"));
   const xml = await r.xml(2);
-  assert.match(xml, /<a:buAutoNum type="arabicPeriod"/);
+  assert.strictEqual(bandes(xml), 2);
+  assert.strictEqual(pastilles(xml), 2);
+  assert.ok(textes(xml).includes("1") && textes(xml).includes("2"));
+  assert.ok(textes(xml).includes("un détail"));
+  assert.match(xml, /<a:rPr[^>]*b="1"[^>]*><a:solidFill><a:srgbClr val="1F519B"\/>(?:(?!<\/a:r>).)*<a:t>première<\/a:t>/s);
   assert.ok(!textes(xml).some((x) => x.includes("**")));
   assert.match(xml, /<a:rPr[^>]*b="1"[^>]*>(?:(?!<\/a:r>).)*<a:t>première<\/a:t>/s);
   // Trois runs dans le premier paragraphe, et un seul <a:pPr>, en tête (schéma OOXML).
@@ -218,6 +227,39 @@ test("liste numérotée, niveaux et gras : numéros automatiques, astérisques r
   const premier = paragraphes.find((p) => p.includes("première"));
   assert.strictEqual((premier.match(/<a:r>/g) || []).length, 3);
   for (const p of paragraphes) assert.ok((p.match(/<a:pPr[ >/]/g) || []).length <= 1 && !/<\/a:r>\s*<a:pPr/.test(p), p.slice(0, 200));
+});
+
+test("puces : au-delà de sept, liste classique à numéros automatiques, sans bande", async () => {
+  const r = await rendu(md("# C", "## Huit", ...Array.from({ length: 8 }, (_, i) => `${i + 1}. Point ${i + 1}`)));
+  const xml = await r.xml(2);
+  assert.match(xml, /<a:buAutoNum type="arabicPeriod"/);
+  assert.strictEqual(bandes(xml), 0);
+  assert.deepStrictEqual(r.alertes, []);
+});
+
+test("puces : terme en gras seulement si chaque puce en a un", async () => {
+  const toutes = await (await rendu(md("# C", "## T", "- Vert : public", "- Orange : structure", "- Rouge : non public"))).xml(2);
+  for (const mot of ["Vert", "Orange", "Rouge"]) {
+    assert.match(toutes, new RegExp(`<a:rPr[^>]*b="1"[^>]*>(?:(?!</a:r>).)*<a:t>${mot}</a:t>`, "s"), mot);
+  }
+  const une = await (await rendu(md("# C", "## T", "- Strasbourg : une charte", "- Des usages hasardeux"))).xml(2);
+  assert.doesNotMatch(une, /b="1"[^>]*>(?:(?!<\/a:r>).)*<a:t>Strasbourg<\/a:t>/s);
+  assert.strictEqual(bandes(une), 2);
+  assert.strictEqual(pastilles(une), 0);
+});
+
+test("puces : bandes dans la zone de contenu, groupe centré optiquement", async () => {
+  const r = await rendu(md("# C", "## Trois", "- Un", "- Deux", "- Trois"));
+  const xml = await r.xml(2);
+  const rects = [...xml.matchAll(/<a:off x="(\d+)" y="(\d+)"\/><a:ext cx="(\d+)" cy="(\d+)"\/><\/a:xfrm><a:prstGeom prst="rect">(?:(?!<\/p:sp>).)*?<a:srgbClr val="F5F5F5"\/>/gs)]
+    .map((m) => m.slice(1, 5).map((v) => v / EMU));
+  assert.strictEqual(rects.length, 3);
+  const z = gabarit.zoneContenu;
+  const haut = rects[0][1];
+  const bas = rects[2][1] + rects[2][3];
+  assert.ok(haut >= z.y - 1e-6 && bas <= z.y + z.h + 1e-6, `${haut} ${bas}`);
+  assert.ok(haut > z.y + 0.5, "groupe calé en haut au lieu d'être centré");
+  for (const [x, , w] of rects) assert.ok(Math.abs(x + w / 2 - (z.x + z.w / 2)) < 0.01);
 });
 
 test("tableau : rangée trop longue signalée, cellule manquante complétée", async () => {

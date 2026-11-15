@@ -14,7 +14,8 @@
 
 const { SIGNAUX } = require("./gabarit.js");
 
-const CLES_META = ["titre", "objet", "mots_cles", "categorie", "commentaires", "client", "date", "logo_client", "cotraitant"];
+const CLES_META = ["titre", "objet", "mots_cles", "categorie", "commentaires", "client", "date", "logo_client", "cotraitant",
+  "presentation_cabinet", "personnes_formees", "formees_au"];
 
 const TYPES_SCHEMA = {
   processus: "processus", etapes: "processus",
@@ -143,7 +144,7 @@ function lireEntete(lignes, alerte) {
     }
     const valeur = m[2].trim().replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1").trim();
     if (!valeur) continue;
-    if (cle === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(valeur)) {
+    if ((cle === "date" || cle === "formees_au") && !/^\d{4}-\d{2}-\d{2}$/.test(valeur)) {
       alerte(n, "DONNEES_INVALIDES", `Date « ${valeur} » illisible : écrire AAAA-MM-JJ.`);
       continue;
     }
