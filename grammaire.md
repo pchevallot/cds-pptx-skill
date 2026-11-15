@@ -35,7 +35,10 @@ Un bloc YAML facultatif, en tête du fichier, porte les métadonnées du PPTX et
 - `titre`, `objet`, `mots_cles`, `categorie`, `commentaires`, `client` ;
 - `date`, écrite AAAA-MM-JJ ;
 - `logo_client`, chemin de l'image relatif au dossier de la source (PNG ou JPEG) ;
-- `cotraitant`, ajouté à l'auteur pour un groupement.
+- `cotraitant`, ajouté à l'auteur pour un groupement ;
+- `presentation_cabinet: oui`, qui insère après la couverture les huit diapositives natives de
+  présentation de Pascal et du cabinet (voir SKILL.md) ; demande aussi `personnes_formees`
+  (nombre de personnes formées à date, à demander à Pascal) et `formees_au` (AAAA-MM-JJ).
 
 L'auteur, le gestionnaire et l'entreprise sont fixés par le moteur. Sans en-tête, le moteur
 alerte sur les métadonnées manquantes et sur l'absence de logo client.
@@ -93,6 +96,13 @@ contact@example.org
 Sans directive, une diapositive de contenu est une liste. Deux niveaux par retrait de deux espaces
 ou plus. Une liste numérotée garde ses numéros. Une ligne sans puce est rendue comme une puce de
 premier niveau.
+
+Jusqu'à sept puces de premier niveau, chacune devient une bande gris clair à liseré bleu, ses
+sous-puces dedans ; une liste numérotée prend des pastilles bleues numérotées. Le texte monte
+jusqu'à 22 pt et le groupe se centre dans la zone. Quand chaque puce commence par un terme court
+suivi de « : » (« Vert : la donnée est publique »), ce terme passe en gras bleu. Au-delà de sept
+puces, ou si le texte ne tient pas, la liste classique revient : signe qu'il faut couper la
+diapositive ou choisir un autre motif.
 
 ```markdown
 # Exemple de puces

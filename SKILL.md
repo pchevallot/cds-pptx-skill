@@ -71,6 +71,30 @@ PPTX ne lui correspond plus, il a été retouché : le moteur refuse de l'écras
 compris. Pour régénérer quand même, renommer le PPTX, ou supprimer l'empreinte puis relancer avec
 `--ecraser`. Un deck ouvert dans PowerPoint est refusé aussi.
 
+## Présentation du cabinet
+
+Pour ouvrir un deck par la présentation de Pascal et du cabinet (qui suis-je, domaines, équipe,
+périmètres, écosystème, engagements, chiffres), ajouter à l'en-tête :
+
+```yaml
+presentation_cabinet: oui
+personnes_formees: 5 055
+formees_au: 2026-11-09
+```
+
+**Demander à Pascal le nombre de personnes formées à date** avant d'écrire ces lignes : le moteur
+n'a pas de valeur par défaut et refuse de générer (code 2) sans elles. Le moteur génère le deck,
+puis `moteur/outils/presentation-cabinet.py` insère après la couverture huit diapositives copiées
+à l'identique (XML natif, mises en page, masques, images) : seuls l'effectif et sa date changent,
+sur « Périmètre d'intervention IAG ». Les notes du présentateur viennent du bloc. Le plan,
+l'empreinte et le nombre de diapositives en tiennent compte : N = `#` + `##` + 8.
+
+Le bloc vit dans l'atelier, pas dans la skill : `cds-visuels/presentation-cabinet/`
+(`presentation-cabinet.pptx` et `.json`), ou `CDS_PRESENTATION_CABINET`. Pour l'insérer dans
+un autre PPTX ou à un autre rang : `python3 moteur/outils/presentation-cabinet.py --entree a.pptx
+--sortie b.pptx --formes N --au AAAA-MM-JJ [--apres K]`. Un assemblage se valide par une
+ouverture dans PowerPoint (export PDF), pas seulement par python-pptx.
+
 ## Installation
 
 - Node 24. PptxGenJS et JSZip sont embarqués dans `moteur/vendor/` : rien à installer pour les

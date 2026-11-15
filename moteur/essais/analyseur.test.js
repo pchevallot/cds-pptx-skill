@@ -111,6 +111,7 @@ test("en-tête YAML : clés de Meta, guillemets facultatifs, valeurs absentes à
   assert.deepStrictEqual(doc.meta, {
     titre: "Formation IA, juin 2026", objet: "Sensibilisation des encadrants", mots_cles: "IA ; encadrants",
     categorie: null, commentaires: null, client: null, date: "2026-06-12", logo_client: "logos/client.png", cotraitant: null,
+    presentation_cabinet: null, personnes_formees: null, formees_au: null,
   });
   assert.deepStrictEqual(doc.alertes, []);
   assert.strictEqual(doc.diapos[0].ligne, 8);
@@ -126,6 +127,7 @@ test("sans en-tête : Meta complète, à null", () => {
   assert.deepStrictEqual(analyser("# Couverture").meta, {
     titre: null, objet: null, mots_cles: null, categorie: null, commentaires: null,
     client: null, date: null, logo_client: null, cotraitant: null,
+    presentation_cabinet: null, personnes_formees: null, formees_au: null,
   });
 });
 

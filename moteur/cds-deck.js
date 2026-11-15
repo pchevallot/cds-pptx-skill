@@ -21,6 +21,54 @@ const { resoudreCharte } = require("./charte.js");
 const { rendre } = require("./rendu.js");
 const gabarit = require("./gabarit.js");
 const { finaliser, empreinteContenu, peutEcrire } = require("./sortie.js");
+const { spawnSync } = require("child_process");
+
+// Présentation du cabinet (en-tête presentation_cabinet: oui) : huit diapositives natives
+// insérées à l'identique après la couverture par outils/presentation-cabinet.py. Le nombre
+// de personnes formées et sa date sont obligatoires : jamais de valeur par défaut, on les
+// demande à Pascal à chaque deck.
+// Le bloc vit dans l'atelier : CDS_PRESENTATION_CABINET, sinon
+// cds-visuels/presentation-cabinet cherché en remontant depuis le dossier de la
+// source (même recherche que la charte), jamais un chemin propre à un poste.
+function blocsCabinet(dossierSource) {
+  const candidats = [process.env.CDS_PRESENTATION_CABINET];
+  for (let d = path.resolve(dossierSource); ; d = path.dirname(d)) {
+    candidats.push(path.join(d, "cds-visuels", "presentation-cabinet"));
+    if (path.dirname(d) === d) return candidats;
+  }
+}
+
+function optionsCabinet(meta, dossierSource) {
+  const v = String(meta.presentation_cabinet || "").trim().toLowerCase();
+  if (!v || ["non", "false", "0"].includes(v)) return null;
+  if (!["oui", "true", "1"].includes(v)) throw new Echec(2, `presentation_cabinet : écrire oui ou non (lu « ${meta.presentation_cabinet} »).`);
+  const formes = String(meta.personnes_formees || "").replace(/[\s\u00a0\u202f]/g, "");
+  if (!/^\d+$/.test(formes) || !meta.formees_au) {
+    throw new Echec(2, "presentation_cabinet: oui demande personnes_formees (nombre de personnes formées à date) "
+      + "et formees_au (AAAA-MM-JJ). Les demander à Pascal : aucune valeur par défaut.");
+  }
+  const bloc = blocsCabinet(dossierSource).find((d) => d && fs.existsSync(path.join(d, "presentation-cabinet.json")));
+  if (!bloc) throw new Echec(2, "Bloc de présentation du cabinet introuvable : préciser CDS_PRESENTATION_CABINET.");
+  const conf = JSON.parse(fs.readFileSync(path.join(bloc, "presentation-cabinet.json"), "utf8"));
+  const [a, m, j] = meta.formees_au.split("-");
+  const titres = conf.slides.map((s) => s.titre.replace("{date}", `${j}/${m}/${a}`));
+  return { formes, au: meta.formees_au, bloc, titres };
+}
+
+function insererCabinet(sortie, cab) {
+  const tmp = sortie + ".cabinet.tmp";
+  const script = path.join(__dirname, "outils", "presentation-cabinet.py");
+  const python = process.env.CDS_PYTHON || "python3";
+  const r = spawnSync(python, [script, "--entree", sortie, "--sortie", tmp, "--formes", cab.formes, "--au", cab.au,
+    "--apres", "1", "--bloc", cab.bloc], { encoding: "utf8" });
+  if (r.status !== 0) {
+    try { fs.rmSync(tmp, { force: true }); } catch { /* rien */ }
+    throw new Echec(3, `Présentation du cabinet non insérée : ${(r.stderr || r.error || "").toString().trim()}`);
+  }
+  const contenu = fs.readFileSync(tmp);
+  fs.rmSync(tmp, { force: true });
+  return contenu;
+}
 
 const USAGE = "Usage : node cds-deck.js <source.md> [--sortie fichier.pptx] [--ecraser] [--plan] [--skill dossier]\n"
   + "Codes de sortie : 0 sans alerte, 1 avec alertes, 2 argument invalide, source illisible ou charte introuvable,\n"
@@ -148,7 +196,13 @@ async function executer(argv) {
 
   const doc = analyser(texteSource);
   let alertes = fusionner(doc.alertes, controlerTexte(doc), controlerMesures(doc));
-  const plan = planDe(doc);
+  const cabinet = optionsCabinet(doc.meta, path.dirname(source));
+  let plan = planDe(doc);
+  if (cabinet) {
+    const l = plan.split("\n");
+    const blocCab = cabinet.titres.map((t) => `cabinet : ${t}`);
+    plan = [l[0], ...blocCab, ...l.slice(1)].map((x, i) => `${i + 1}. ${x.replace(/^\d+\. /, "")}`).join("\n");
+  }
 
   if (!opts.plan) verifierGarde(sortie, opts.ecraser);
   const dossierSource = path.dirname(source);
@@ -164,6 +218,7 @@ async function executer(argv) {
     const brut = await rendu.pres.write({ outputType: "nodebuffer" });
     const titres = doc.diapos.map((d) => gabarit.sansGras(d.titre || ""));
     ecrirePptx(sortie, await finaliser(brut, doc.meta, { titres }), opts.ecraser);
+    if (cabinet) ecrirePptx(sortie, insererCabinet(sortie, cabinet), false);
   }
 
   creerDossier(sortie);
