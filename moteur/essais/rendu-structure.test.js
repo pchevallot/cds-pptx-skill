@@ -242,8 +242,8 @@ test("puces : terme en gras seulement si chaque puce en a un", async () => {
   for (const mot of ["Vert", "Orange", "Rouge"]) {
     assert.match(toutes, new RegExp(`<a:rPr[^>]*b="1"[^>]*>(?:(?!</a:r>).)*<a:t>${mot}</a:t>`, "s"), mot);
   }
-  const une = await (await rendu(md("# C", "## T", "- Strasbourg : une charte", "- Des usages hasardeux"))).xml(2);
-  assert.doesNotMatch(une, /b="1"[^>]*>(?:(?!<\/a:r>).)*<a:t>Strasbourg<\/a:t>/s);
+  const une = await (await rendu(md("# C", "## T", "- Contexte : une charte", "- Des usages hasardeux"))).xml(2);
+  assert.doesNotMatch(une, /b="1"[^>]*>(?:(?!<\/a:r>).)*<a:t>Contexte<\/a:t>/s);
   assert.strictEqual(bandes(une), 2);
   assert.strictEqual(pastilles(une), 0);
 });
