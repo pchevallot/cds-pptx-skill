@@ -286,6 +286,25 @@ test("tableau : un en-tête d'un seul mot long garde sa colonne au moins aussi l
   assert.ok(Math.abs(colonnes.reduce((a, b) => a + b, 0) - gabarit.zoneContenu.w) < 1e-3);
 });
 
+// Régression du 01/12/2026 (deck de formation, tableau des données) : « ChatGPT » recevait
+// une colonne à sa largeur mesurée au plus juste, et PowerPoint comme OnlyOffice
+// rejetaient le « T » à la ligne. Le plancher garde au moins 10 % de jeu sur le mot.
+test("tableau : le mot le plus long d'une colonne serrée garde du jeu (ChatGPT non coupé)", async () => {
+  const r = await rendu(md("# C", "## T",
+    "| Éditeur | Compte gratuit ou individuel | Offre professionnelle | Europe |", "|---|---|---|---|",
+    "| ChatGPT | Entraînement activé par défaut, désactivable | Business et Enterprise : pas d'entraînement par défaut | Stockage en Europe : Enterprise et Edu |",
+    "| Claude | Entraînement sauf désactivation | Team et Enterprise : aucun par défaut | Par AWS Bedrock ou Google Vertex |",
+    "| Gemini | Entraînement si le réglage est activé ; relecture humaine possible | Workspace : pas d'entraînement sans autorisation | Traitement UE : Enterprise Plus et Frontline Plus |",
+    "| Vibe | Entraînement par défaut, désactivable sauf modèles en préversion | Enterprise : exclu par défaut ; sur site possible | Hébergé dans l'EEE par défaut |",
+    "| Copilot | Copilot Chat d'entreprise, inclus dans Microsoft 365 | Pas d'entraînement sur vos données | Frontière de données UE ; Claude hors frontière à ce jour |"));
+  assert.deepStrictEqual(r.alertes, []);
+  const { colonnes, taille } = grilleTableau(await r.xml(2));
+  const mot = largeurPt("ChatGPT", { taille }) / 72;
+  const marges = 0.2;
+  assert.ok(colonnes[0] - marges >= mot * 1.1 - 1e-3,
+    `colonne de ${colonnes[0].toFixed(3)} pouce pour « ChatGPT » de ${mot.toFixed(3)} à ${taille} pt : moins de 10 % de jeu`);
+});
+
 test("tableau : des mots trop larges même à la taille minimale, TEXTE_TROP_LONG", async () => {
   const mot = "Anticonstitutionnellement";
   const r = await rendu(md("# C", "## T", `| ${Array(8).fill(mot).join(" | ")} |`, `|${"---|".repeat(8)}`, `| ${Array(8).fill("a").join(" | ")} |`));
