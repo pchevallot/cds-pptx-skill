@@ -123,4 +123,14 @@ test("cds-deck.js exemple.md : autant de diapositives que de titres # et ##, san
     const attendu = titresSource(fs.readFileSync(EXEMPLE, "utf8"));
     assert.ok(attendu >= 29, `exemple trop court : ${attendu} titres`);
     assert.strictEqual(diapos.length, attendu);
+
+    // Aucun texte alternatif ne doit livrer un chemin local (arborescence de
+    // l'atelier exposée au destinataire, défaut constaté le 29/11/2026).
+    const parties = Object.keys(zip.files).filter((n) => /^ppt\/(slides|slideMasters|slideLayouts)\/[^/]+\.xml$/.test(n));
+    for (const n of parties) {
+      const xml = await zip.file(n).async("string");
+      for (const [, descr] of xml.matchAll(/descr="([^"]*)"/g)) {
+        assert.ok(!/[\\/]/.test(descr) || !/\.(png|jpe?g|svg)$/i.test(descr), `${n} : texte alternatif en chemin de fichier « ${descr} »`);
+      }
+    }
   });

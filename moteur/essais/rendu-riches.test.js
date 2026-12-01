@@ -432,3 +432,19 @@ test("citation : guillemets en ligne dans la zone du texte, attribution alignée
   assert.ok(n >= 2 && pres(texte.h, n * ligne, 0.06), `hauteur ${texte.h} pour ${n} lignes de ${ligne}`);
   assert.ok(pres(auteur.x + auteur.w, texte.x + texte.w), JSON.stringify({ auteur, texte }));
 });
+
+test("prompt : lignes comptées au repli entre les mots, comme PowerPoint (consigne P1 du 28/11/2026)", () => {
+  // 10 caractères par ligne : « aaaaaa bbbbbb cccccc » (20 caractères) fait 2 lignes au repli
+  // au caractère, mais 3 au repli entre les mots (aaaaaa / bbbbbb / cccccc), comme PowerPoint.
+  const largeur = (10 * 0.55 * 10) / 72 / 0.97; // 10 caractères de Consolas à 10 pt, réserve de 3 % comprise
+  assert.strictEqual(riches.lignesCode("aaaaaa bbbbbb cccccc", largeur, 10), 3);
+  assert.strictEqual(riches.lignesCode("aaaa bbbb", largeur, 10), 1);
+  assert.strictEqual(riches.lignesCode("", largeur, 10), 1);
+  assert.strictEqual(riches.lignesCode("abcdefghijklmnopqrstuvwxy", largeur, 10), 3);
+  // La dernière ligne de la consigne P1, presque pleine, passe sur deux lignes.
+  const p1 = "Réponds d'abord aux points 1 et 2. Ensuite seulement, pose-moi une question si quelque chose n'est pas clair.";
+  // Cadre réel de la diapositive 18 : 11,73 pouces à 14 pt, soit 109 caractères au calcul brut ;
+  // la ligne en fait 109 et PowerPoint la coupe : la réserve doit la compter sur deux lignes.
+  assert.strictEqual(p1.length, 109);
+  assert.strictEqual(riches.lignesCode(p1, 10725912 / 914400, 14), 2);
+});

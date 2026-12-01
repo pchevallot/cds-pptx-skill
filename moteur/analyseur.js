@@ -14,7 +14,7 @@
 
 const { SIGNAUX } = require("./gabarit.js");
 
-const CLES_META = ["titre", "objet", "mots_cles", "categorie", "commentaires", "client", "date", "logo_client", "cotraitant",
+const CLES_META = ["titre", "objet", "mots_cles", "categorie", "commentaires", "client", "date", "logo_client", "logo_partenaire", "cotraitant",
   "presentation_cabinet", "personnes_formees", "formees_au"];
 
 const TYPES_SCHEMA = {

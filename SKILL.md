@@ -1,6 +1,10 @@
 ---
 name: cds-pptx
 description: "Produit une présentation PowerPoint (.pptx) à la charte de Comptoir des Signaux (CdS) depuis une source Markdown, par un moteur sans IA : couverture, sections, seize motifs (cartes, chiffres clés, schémas, graphiques natifs, radar, carte de chaleur, icônes, citation, prompt, décodage, image, diapositive libre), métadonnées humaines, alertes par numéro de ligne. Déclencheurs : « deck CdS », « présentation CdS », « slides CdS », « Comptoir des Signaux », toute présentation à la charte CdS."
+metadata:
+  destination: "atelier"
+  etat: "deployee"
+  classement: "valide le 2026-11-23"
 ---
 
 # cds-pptx v3 : une source Markdown, un moteur

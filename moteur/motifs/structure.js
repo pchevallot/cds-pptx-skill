@@ -60,17 +60,45 @@ const ESPACE_PUCES = 10;
 // Outils propres aux diapositives sur fond bleu
 // ---------------------------------------------------------------------------
 
-function logoCentre(slide, charte, y, largeur) {
+// Logo CdS centré ; avec « logo_partenaire » dans l'en-tête (un sous-traitant ou
+// un partenaire associé à la mission), le logo du partenaire se pose à sa
+// droite, à 1,4 fois la hauteur du logo CdS, le couple restant centré.
+const ECART_PARTENAIRE = 0.45;
+const RATIO_PARTENAIRE = 1.4;
+
+function logoPartenaire(ctx) {
+  const relatif = ctx && ctx.meta && ctx.meta.logo_partenaire;
+  if (!relatif) return null;
+  const chemin = path.resolve(ctx.dossierSource || ".", relatif);
+  const dims = g.dimensionsImage(chemin);
+  if (!dims) {
+    ctx.alerter("IMAGE_INTROUVABLE", `Logo partenaire « ${relatif} » introuvable ou illisible (PNG ou JPEG attendu, chemin relatif au dossier de la source) : la couverture sort sans lui.`);
+    return null;
+  }
+  const nom = path.basename(chemin).replace(/\.[^.]+$/, "").replace(/[-_]?logo[-_]?/i, "").replace(/[-_]+/g, " ").trim();
+  return { chemin, dims, nom: nom || "partenaire" };
+}
+
+function logoCentre(slide, charte, y, largeur, ctx) {
   const logo = charte.LOGOS.jaune_blanc;
   const h = charte.hauteurPour(logo, largeur);
-  slide.addImage({ ...g.sourceImage(logo), x: (W - largeur) / 2, y, w: largeur, h });
+  const p = logoPartenaire(ctx);
+  if (!p) {
+    slide.addImage({ ...g.sourceImage(logo), x: (W - largeur) / 2, y, w: largeur, h, altText: "Logo : Comptoir des Signaux" });
+    return;
+  }
+  const hp = h * RATIO_PARTENAIRE;
+  const wp = hp * p.dims.largeur / p.dims.hauteur;
+  const x0 = (W - (largeur + ECART_PARTENAIRE + wp)) / 2;
+  slide.addImage({ ...g.sourceImage(logo), x: x0, y, w: largeur, h, altText: "Logo : Comptoir des Signaux" });
+  slide.addImage({ path: p.chemin, x: x0 + largeur + ECART_PARTENAIRE, y: Math.max(0.05, y + h / 2 - hp / 2), w: wp, h: hp, altText: `Logo : ${p.nom}` });
 }
 
 function bandeau(slide, charte) {
   const b = charte.BANDEAUX.jaune_h;
   if (!b) return; // repli base64 de la skill : pas de bandeau embarqué
   const h = charte.hauteurPour(b, W);
-  slide.addImage({ ...g.sourceImage(b), x: 0, y: H - h, w: W, h });
+  slide.addImage({ ...g.sourceImage(b), x: 0, y: H - h, w: W, h, altText: "Bandeau de motifs : Comptoir des Signaux" });
 }
 
 function grandTitre(slide, titre, boite) {
@@ -108,16 +136,31 @@ function logoClient(ctx) {
     ctx.alerter("IMAGE_INTROUVABLE", `Logo client « ${relatif} » introuvable ou illisible (PNG ou JPEG attendu, chemin relatif au dossier de la source) : la couverture sort sans lui.`);
     return null;
   }
-  return { chemin, dims };
+  return { chemin, dims, nom: (ctx.meta && ctx.meta.client) || "destinataire" };
 }
 
 // ---------------------------------------------------------------------------
 // TYPES : couverture, section, clôture
 // ---------------------------------------------------------------------------
 
-const BOITE_LOGO_CLIENT = { w: 7 * CM, h: 3.2 * CM };
+const BOITE_LOGO_CLIENT = { w: 10 * CM, h: 3.2 * CM }; // la hauteur réelle est fixée par l'appelant
 const PASTILLE = 0.1;
 const ECART_BANDEAU = 0.3;
+
+// Logo client sur pastille blanche, centré, du haut donné jusqu'à 0,3 pouce
+// au-dessus du bandeau, quel que soit le ratio du logo.
+function pastilleClient(slide, charte, client, haut) {
+  const b = charte.BANDEAUX.jaune_h;
+  const basLibre = (b ? H - charte.hauteurPour(b, W) : H - g.MARGE) - ECART_BANDEAU - PASTILLE;
+  const boite = { x: (W - BOITE_LOGO_CLIENT.w) / 2, y: haut, w: BOITE_LOGO_CLIENT.w, h: basLibre - haut };
+  const r = g.contenir(client.dims, boite);
+  slide.addShape("roundRect", {
+    x: r.x - PASTILLE, y: r.y - PASTILLE, w: r.w + 2 * PASTILLE, h: r.h + 2 * PASTILLE,
+    fill: { color: COULEURS.BLANC }, line: { color: COULEURS.BLANC, width: 0 },
+    rectRadius: 0.1, shadow: g.makeShadow(),
+  });
+  slide.addImage({ path: client.chemin, ...r, altText: `Logo : ${client.nom}` });
+}
 
 function couverture(pres, d, ctx) {
   const { slide, charte } = ctx;
@@ -125,23 +168,13 @@ function couverture(pres, d, ctx) {
   const [sousTitre, ...autres] = d.sousTitre;
 
   if (client) {
-    logoCentre(slide, charte, 0.4, 3.2);
+    logoCentre(slide, charte, 0.25, 2.6, ctx);
     grandTitre(slide, d.titre, g.GRANDS_TITRES.couvertureAvecLogo);
-    if (sousTitre) lignesCentrees(ctx, "Sous-titre de couverture", [sousTitre], { x: 1, y: 3.15, w: W - 2, h: 0.5 }, { max: 22, min: 16, couleur: COULEURS.OR });
-    lignesCentrees(ctx, "Texte de couverture", autres, { x: 1, y: 3.65, w: W - 2, h: 0.62 }, { max: 16, min: 11, couleur: COULEURS.BLANC });
-    // La pastille s'arrête à 0,3 pouce au-dessus du bandeau, quel que soit le ratio du logo.
-    const b = charte.BANDEAUX.jaune_h;
-    const basLibre = (b ? H - charte.hauteurPour(b, W) : H - g.MARGE) - ECART_BANDEAU - PASTILLE;
-    const boite = { x: (W - BOITE_LOGO_CLIENT.w) / 2, y: 4.35, w: BOITE_LOGO_CLIENT.w, h: Math.min(BOITE_LOGO_CLIENT.h, basLibre - 4.35) };
-    const r = g.contenir(client.dims, boite);
-    slide.addShape("roundRect", {
-      x: r.x - PASTILLE, y: r.y - PASTILLE, w: r.w + 2 * PASTILLE, h: r.h + 2 * PASTILLE,
-      fill: { color: COULEURS.BLANC }, line: { color: COULEURS.BLANC, width: 0 },
-      rectRadius: 0.1, shadow: g.makeShadow(),
-    });
-    slide.addImage({ path: client.chemin, ...r });
+    if (sousTitre) lignesCentrees(ctx, "Sous-titre de couverture", [sousTitre], { x: 1, y: 2.5, w: W - 2, h: 0.42 }, { max: 20, min: 16, couleur: COULEURS.OR });
+    lignesCentrees(ctx, "Texte de couverture", autres, { x: 1, y: 2.92, w: W - 2, h: 0.4 }, { max: 15, min: 11, couleur: COULEURS.BLANC });
+    pastilleClient(slide, charte, client, 3.5);
   } else {
-    logoCentre(slide, charte, 0.5, 4.0);
+    logoCentre(slide, charte, 0.5, 4.0, ctx);
     grandTitre(slide, d.titre, g.GRANDS_TITRES.couverture);
     if (sousTitre) lignesCentrees(ctx, "Sous-titre de couverture", [sousTitre], { x: 1, y: 4.1, w: W - 2, h: 0.55 }, { max: 22, min: 16, couleur: COULEURS.OR });
     lignesCentrees(ctx, "Texte de couverture", autres, { x: 1, y: 4.7, w: W - 2, h: 0.9 }, { max: 16, min: 11, couleur: COULEURS.BLANC });
@@ -156,7 +189,25 @@ function section(pres, d, ctx) {
 
 function cloture(pres, d, ctx) {
   const { slide, charte } = ctx;
-  logoCentre(slide, charte, 0.5, 4.0);
+  const client = logoClient(ctx);
+  if (client) {
+    // Avec logo client : logo CdS réduit, titre, message et contact remontés,
+    // logo du destinataire en grand, centré, au-dessus du bandeau.
+    logoCentre(slide, charte, 0.3, 2.8, ctx);
+    grandTitre(slide, d.titre, g.GRANDS_TITRES.clotureAvecLogo);
+    let haut = 2.45;
+    if (d.sousTitre.length) {
+      lignesCentrees(ctx, "Texte de clôture", d.sousTitre, { x: 1, y: 2.4, w: W - 2, h: 0.45 }, { max: 20, min: 14, couleur: COULEURS.BLANC });
+      haut = 2.9;
+    }
+    // Le contact prend la place de ses lignes ; le logo du destinataire prend le reste.
+    const hContact = Math.max(0.4, 0.3 * d.contact.length + 0.1);
+    lignesCentrees(ctx, "Contact de clôture", d.contact, { x: 1.2, y: haut, w: W - 2.4, h: hContact }, { max: 16, min: 11, couleur: COULEURS.OR, espace: 6 });
+    pastilleClient(slide, charte, client, Math.max(3.5, haut + hContact + 0.2));
+    bandeau(slide, charte);
+    return;
+  }
+  logoCentre(slide, charte, 0.5, 4.0, ctx);
   grandTitre(slide, d.titre, g.GRANDS_TITRES.cloture);
   // « Clôture : texte » : le texte va dans sousTitre, entre le titre et le contact.
   let haut = 3.6;
@@ -392,6 +443,10 @@ function deuxColonnes(pres, d, ctx) {
 // Tableau : marges de cellule en pouces (PptxGenJS lit une valeur < 1 en pouces).
 // La marge verticale grandit avec le texte : 0,05 pouce à 10 pt, 0,13 à 18 pt.
 const MARGE_CELLULE = { v: 0.05, h: 0.1 };
+// Jeu sur le mot le plus long d'une colonne : la mesure par la table de largeurs
+// d'Open Sans sous-estime légèrement le rendu de PowerPoint et d'OnlyOffice ;
+// sans ce jeu, un mot mesuré au plus juste (« ChatGPT ») se coupe à la dernière lettre.
+const JEU_MOT = 1.12;
 const margeVerticale = (taille) => MARGE_CELLULE.v + (taille - TAILLES.tableau.min) * 0.01;
 
 // Largeurs de colonnes en deux temps. D'abord le plancher de chaque colonne :
@@ -448,7 +503,7 @@ function largeursColonnes(lignes, largeur, taille) {
       const espaces = Math.max(mots.length - 1, 0) * (largeurPt(" ", { taille }) / 72);
       const largeurs = mots.map((m) => largeurMot(m, taille));
       naturel = Math.max(naturel, largeurs.reduce((a, b) => a + b, 0) + espaces + marges);
-      for (const w of largeurs) mot = Math.max(mot, w + marges);
+      for (const w of largeurs) mot = Math.max(mot, w * JEU_MOT + marges);
     });
     planchers.push(mot);
     poids.push(Math.max(mot, Math.min(Math.max(naturel, largeur * 0.08), largeur * 0.6)));

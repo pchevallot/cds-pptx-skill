@@ -36,6 +36,9 @@ Un bloc YAML facultatif, en tête du fichier, porte les métadonnées du PPTX et
 - `date`, écrite AAAA-MM-JJ ;
 - `logo_client`, chemin de l'image relatif au dossier de la source (PNG ou JPEG) ;
 - `cotraitant`, ajouté à l'auteur pour un groupement ;
+- `logo_partenaire`, chemin relatif d'un logo de partenaire ou de sous-traitant associé à la mission
+  (PNG ou JPEG) : il se pose à droite du logo du Comptoir des Signaux, en couverture et en clôture,
+  le couple restant centré ; le logo se prend dans `cds-visuels/partenaires/`, jamais recopié ;
 - `presentation_cabinet: oui`, qui insère après la couverture les huit diapositives natives de
   présentation de Pascal et du cabinet (voir SKILL.md) ; demande aussi `personnes_formees`
   (nombre de personnes formées à date, à demander à Pascal) et `formees_au` (AAAA-MM-JJ).
@@ -44,7 +47,9 @@ L'auteur, le gestionnaire et l'entreprise sont fixés par le moteur. Sans en-tê
 alerte sur les métadonnées manquantes et sur l'absence de logo client.
 
 `logo_client` est le logo officiel du destinataire : le lui demander, ou le prendre sur son site
-officiel. Ne jamais en dessiner ni en générer un. Pour un deck sans destinataire,
+officiel. Le moteur le pose en grand sur la couverture et sur la clôture, et en petit en haut à
+gauche de la barre de chaque diapositive de contenu, le titre se décalant d'autant. Un logo à
+fond transparent et larges marges se rogne d'abord sur sa transparence, sans toucher au dessin. Ne jamais en dessiner ni en générer un. Pour un deck sans destinataire,
 `LOGO_CLIENT_ABSENT` est une alerte attendue, qu'on accepte.
 
 ```markdown
