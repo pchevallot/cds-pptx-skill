@@ -120,7 +120,7 @@ function controlerTexte(doc) {
     alerter(1, "LOGO_CLIENT_ABSENT", "Aucun logo client : ajouter « logo_client: chemin/du/logo.png » dans l'en-tête.");
   }
   for (const [cle, valeur] of Object.entries(meta)) {
-    if (valeur && cle !== "logo_client") controlerTypo(`En-tête, ${cle}`, valeur, alerter, 1);
+    if (valeur && cle !== "logo_client" && cle !== "logo_partenaire") controlerTypo(`En-tête, ${cle}`, valeur, alerter, 1);
   }
 
   let precedent = null;
@@ -174,8 +174,9 @@ function proposerCoupure(titre, taille) {
 }
 
 function boiteDuTitre(d, meta) {
-  if (d.type === "contenu") return [gabarit.zoneTitre, gabarit.TAILLES.titre];
-  const cle = d.type === "couverture" && meta.logo_client ? "couvertureAvecLogo" : d.type;
+  if (d.type === "contenu") return [meta.logo_client ? gabarit.zoneTitreAvecLogo : gabarit.zoneTitre, gabarit.TAILLES.titre];
+  const avecLogo = meta.logo_client && (d.type === "couverture" || d.type === "cloture");
+  const cle = avecLogo ? `${d.type}AvecLogo` : d.type;
   return [gabarit.GRANDS_TITRES[cle], gabarit.TAILLES.grandTitre];
 }
 

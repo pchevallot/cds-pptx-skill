@@ -339,10 +339,10 @@ test("logo client : une image de plus sur la couverture, ratio conservé", async
   const avec = await rendu(source, { dossierSource, charte: CHARTE_RATIOS });
   assert.strictEqual(images(await avec.xml(1)), images(await sans.xml(1)) + 1);
   assert.deepStrictEqual(avec.alertes, []);
-  // Boîte de 7 x 3,2 cm : un logo 3:1 y prend toute la largeur, 7 cm.
+  // Boîte de 10 cm de large : un logo 3:1 y prend toute la largeur, 10 cm.
   const ext = [...(await avec.xml(1)).matchAll(/<p:pic>.*?<a:ext cx="(\d+)" cy="(\d+)"\/>/gs)].map((m) => [+m[1], +m[2]]);
   const EMU_CM = 360000;
-  assert.ok(ext.some(([cx, cy]) => Math.abs(cx - 7 * EMU_CM) < 2000 && Math.abs(cx / cy - 3) < 0.01), JSON.stringify(ext));
+  assert.ok(ext.some(([cx, cy]) => Math.abs(cx - 10 * EMU_CM) < 2000 && Math.abs(cx / cy - 3) < 0.01), JSON.stringify(ext));
 });
 
 test("logo client : sa pastille reste à 0,3 pouce au moins du bandeau, logo haut comme logo large", async () => {
@@ -363,6 +363,31 @@ test("logo client introuvable : IMAGE_INTROUVABLE, couverture sans logo client",
   assert.deepStrictEqual(r.alertes.map((a) => a.code), ["IMAGE_INTROUVABLE"]);
   assert.match(r.alertes[0].message, /absent\.png/);
   assert.strictEqual(images(await r.xml(1)), images(await sans.xml(1)));
+});
+
+test("logo partenaire : à droite du logo CdS en couverture et en clôture, couple centré, texte alternatif nommé", async () => {
+  const dossierSource = dossierTemp({ "EcoLLM-logo.png": png(240, 200) });
+  const source = md(...ENTETE("logo_partenaire: EcoLLM-logo.png"), "# Couverture", "Sous-titre", "# Merci", "Clôture : Des questions ?", "contact");
+  const sans = await rendu(md(...ENTETE(), "# Couverture", "Sous-titre", "# Merci", "Clôture : Des questions ?", "contact"), { charte: CHARTE_RATIOS });
+  const avec = await rendu(source, { dossierSource, charte: CHARTE_RATIOS });
+  assert.deepStrictEqual(avec.alertes, []);
+  for (const n of [1, 2]) {
+    const xml = await avec.xml(n);
+    assert.strictEqual(images(xml), images(await sans.xml(n)) + 1);
+    assert.match(xml, /descr="Logo : EcoLLM"/);
+    const pics = [...xml.matchAll(/<p:pic>.*?<\/p:pic>/gs)].map((m) => m[0]);
+    const cds = cadres(pics.find((p) => /descr="Logo : Comptoir des Signaux"/.test(p)))[0];
+    const part = cadres(pics.find((p) => /descr="Logo : EcoLLM"/.test(p)))[0];
+    assert.ok(part.x > cds.x + cds.w, "partenaire à droite du logo CdS");
+    assert.ok(Math.abs(part.w / part.h - 240 / 200) < 0.01, "ratio du partenaire conservé");
+    const gauche = cds.x, droite = gabarit.W - (part.x + part.w);
+    assert.ok(Math.abs(gauche - droite) < 0.01, `couple centré : ${gauche} / ${droite}`);
+  }
+});
+
+test("logo partenaire introuvable : IMAGE_INTROUVABLE, logo CdS seul", async () => {
+  const r = await rendu(md(...ENTETE("logo_partenaire: absent.png"), "# Couverture"));
+  assert.ok(r.alertes.some((a) => a.code === "IMAGE_INTROUVABLE" && /absent\.png/.test(a.message)));
 });
 
 // ---------------------------------------------------------------------------
@@ -455,4 +480,21 @@ test("base.md avec la charte réelle : rendu sans alerte", { skip: !charteReelle
   const r = await rendu(BASE, { charte: charteReelle, dossierSource: dossierTemp({ "photo.jpg": photo }) });
   assert.strictEqual(r.noms.length, 8);
   assert.deepStrictEqual(r.alertes, []);
+});
+
+test("logo client : en petit à gauche de la barre de titre de chaque diapositive de contenu", async () => {
+  const dossierSource = dossierTemp({ "logo.png": png(100, 100) });
+  const avec = await rendu(md(...ENTETE("logo_client: logo.png"), "# Couverture", "## Contenu", "- une puce"), { dossierSource, charte: CHARTE_RATIOS });
+  const sans = await rendu(md(...ENTETE(), "# Couverture", "## Contenu", "- une puce"), { charte: CHARTE_RATIOS });
+  assert.strictEqual(images(await avec.xml(2)), images(await sans.xml(2)) + 1);
+  const pic = [...(await avec.xml(2)).matchAll(/<p:pic>.*?<\/p:pic>/gs)].map((m) => cadres(m[0])[0]);
+  assert.ok(pic.some((c) => c.x < 1 && c.y + c.h <= gabarit.BARRE), JSON.stringify(pic));
+});
+
+test("logo client : en grand sur la clôture, contact de trois lignes sans alerte", async () => {
+  const dossierSource = dossierTemp({ "logo.png": png(100, 100) });
+  const r = await rendu(md(...ENTETE("logo_client: logo.png"), "# Couverture", "# Merci", "Clôture : Des questions ?", "Ligne 1", "Ligne 2", "Ligne 3"), { dossierSource, charte: CHARTE_RATIOS });
+  assert.deepStrictEqual(r.alertes, []);
+  const pic = [...(await r.xml(2)).matchAll(/<p:pic>.*?<\/p:pic>/gs)].map((m) => cadres(m[0])[0]);
+  assert.ok(pic.some((c) => Math.abs(c.w - c.h) < 0.01 && c.h >= 1), JSON.stringify(pic));
 });

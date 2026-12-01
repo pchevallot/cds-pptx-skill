@@ -65,13 +65,31 @@ for (const m of MODULES_MOTIFS) {
 
 const { COULEURS, POLICE } = gabarit;
 
-function poserTitre(slide, d) {
-  const z = gabarit.zoneTitre;
+function poserTitre(slide, d, meta) {
+  const z = meta && meta.logo_client ? gabarit.zoneTitreAvecLogo : gabarit.zoneTitre;
   const { taille } = gabarit.mesurerTitre(d.titre, z, gabarit.TAILLES.titre);
   slide.addText(gabarit.paragraphesTitre(d.titre, { bold: true }), {
     x: z.x, y: z.y, w: z.w, h: z.h, margin: 0,
     fontFace: POLICE, fontSize: taille, bold: true, color: COULEURS.BLANC, align: "center", valign: "middle",
   });
+}
+
+// Logo client en petit, en haut à gauche de la barre de titre, sur pastille blanche.
+// Silencieux s'il manque : la couverture porte déjà l'alerte IMAGE_INTROUVABLE.
+function poserLogoClientBarre(slide, ctx) {
+  const relatif = ctx.meta && ctx.meta.logo_client;
+  if (!relatif) return;
+  const chemin = path.resolve(ctx.dossierSource || ".", relatif);
+  const dims = gabarit.dimensionsImage(chemin);
+  if (!dims) return;
+  const L = gabarit.LOGO_CLIENT_BARRE;
+  const pad = 0.06;
+  const r = gabarit.contenir(dims, { x: L.x + pad, y: L.y + pad, w: L.wMax - 2 * pad, h: L.h - 2 * pad });
+  slide.addShape("roundRect", {
+    x: r.x - pad, y: L.y, w: r.w + 2 * pad, h: L.h,
+    fill: { color: COULEURS.BLANC }, line: { color: COULEURS.BLANC, width: 0 }, rectRadius: 0.06,
+  });
+  slide.addImage({ path: chemin, ...r, altText: `Logo : ${ctx.meta.client || "destinataire"}` });
 }
 
 function poserAccroche(slide, d) {
@@ -150,7 +168,8 @@ async function rendre(doc, { dossierSource, charte, dossierSkill } = {}) {
     };
 
     if (contenu) {
-      poserTitre(slide, d);
+      poserTitre(slide, d, doc.meta);
+      poserLogoClientBarre(slide, ctx);
       if (d.accroche) poserAccroche(slide, d);
       const motif = MOTIFS[d.motif];
       if (motif) await motif(pres, d, ctx);

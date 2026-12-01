@@ -60,6 +60,10 @@ const makeShadow = () => ({ type: "outer", color: "000000", blur: 6, offset: 2, 
 // Logo du master de contenu, à droite de la barre ; le titre s'arrête avant lui.
 const LOGO_BARRE = { x: W - 2.2, w: 2.0 };
 const zoneTitre = { x: MARGE, y: 0, w: W - 2.9, h: BARRE };
+// Logo client en haut à gauche de la barre (pastille blanche), à l'opposé du logo CdS :
+// la zone du titre se décale d'autant.
+const LOGO_CLIENT_BARRE = { x: 0.3, y: 0.14, h: 0.72, wMax: 1.3 };
+const zoneTitreAvecLogo = { x: 1.75, y: 0, w: W - 2.9 - 1.25, h: BARRE };
 // Zone des motifs ; l'accroche, quand elle existe, prend le haut de la zone.
 const zoneContenu = { x: MARGE, y: 1.5, w: W - 2 * MARGE, h: H - 1.5 - MARGE };
 const zoneAccroche = { x: MARGE, y: 1.2, w: W - 2 * MARGE, h: 0.5 };
@@ -78,9 +82,10 @@ const hautOptique = (zone, h) => zone.y + Math.max(0, zone.h - h) * CENTRAGE_OPT
 // Titres des diapositives sur fond bleu.
 const GRANDS_TITRES = {
   couverture: { x: 1, y: 1.8, w: W - 2, h: 2.2 },
-  couvertureAvecLogo: { x: 1, y: 1.35, w: W - 2, h: 1.75 },
+  couvertureAvecLogo: { x: 1, y: 0.95, w: W - 2, h: 1.5 },
   section: { x: 1, y: 1.9, w: W - 2, h: 2.4 },
   cloture: { x: 1, y: 1.75, w: W - 2, h: 1.75 },
+  clotureAvecLogo: { x: 1, y: 1.0, w: W - 2, h: 1.2 },
 };
 
 // Bornes de l'ajustement, en points.
@@ -244,7 +249,7 @@ function definirMasters(pres, charte) {
     background: { color: COULEURS.BLANC },
     objects: [
       { rect: { x: 0, y: 0, w: W, h: BARRE, fill: { color: COULEURS.BLEU } } },
-      { image: { ...sourceImage(logo), x: LOGO_BARRE.x, y: (BARRE - h) / 2, w: LOGO_BARRE.w, h } },
+      { image: { ...sourceImage(logo), x: LOGO_BARRE.x, y: (BARRE - h) / 2, w: LOGO_BARRE.w, h, altText: "Logo : Comptoir des Signaux" } },
     ],
   });
 }
@@ -263,7 +268,7 @@ function reserve(slide, zone, legende, ctx) {
 
 module.exports = {
   W, H, MARGE, BARRE, POLICE, POLICE_CODE, INTERLIGNE, COULEURS, PALETTE, SIGNAUX, contraste, makeShadow,
-  LOGO_BARRE, zoneTitre, zoneContenu, zoneAccroche, zoneSousAccroche, zonePied, GRANDS_TITRES, TAILLES,
+  LOGO_BARRE, LOGO_CLIENT_BARRE, zoneTitre, zoneTitreAvecLogo, zoneContenu, zoneAccroche, zoneSousAccroche, zonePied, GRANDS_TITRES, TAILLES,
   PLANCHER_CADRE, MARGE_BAS_CADRE, hautOptique,
   morceaux, sansGras, paragraphesTitre, hauteurLignes, mesurerTitre, mesurerAccroche, hauteurListe, ajusterListe, borner,
   dimensionsImage, contenir, sourceImage, definirMasters, reserve,

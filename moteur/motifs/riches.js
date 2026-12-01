@@ -351,10 +351,31 @@ function citation(pres, d, ctx) {
 // Prompt et décodage
 // ---------------------------------------------------------------------------
 
-// Lignes affichées d'un bloc de code : chaque ligne de la source, repliée à la largeur.
+// Lignes affichées d'un bloc de code : chaque ligne de la source, repliée à la largeur
+// comme le fait PowerPoint, entre les mots (un mot plus long que la ligne est coupé).
+// Le repli au caractère près sous-estimait d'une ligne un paragraphe presque plein : le
+// dernier mot passait sous le cadre (deck Pontault-Combault du 28/11/2026, consigne P1).
+function lignesRepliees(ligne, parLigne) {
+  const mots = ligne.trimEnd().split(" ");
+  let n = 1;
+  let long = 0;
+  for (const mot of mots) {
+    const besoin = long === 0 ? mot.length : long + 1 + mot.length;
+    if (besoin <= parLigne) { long = besoin; continue; }
+    if (long > 0) n++;
+    long = mot.length;
+    while (long > parLigne) { n++; long -= parLigne; }
+  }
+  return n;
+}
+
+// PowerPoint renvoie à la ligne une ligne pleine au caractère près (109 caractères pour 109
+// calculés, 28/11/2026) : la mesure garde 3 % de largeur en réserve.
+const RESERVE_LARGEUR_CODE = 0.97;
+
 function lignesCode(texte, largeur, taille) {
-  const parLigne = Math.max(1, Math.floor((largeur * 72) / (CHASSE_CODE * taille)));
-  return texte.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.trimEnd().length / parLigne)), 0);
+  const parLigne = Math.max(1, Math.floor((largeur * 72 * RESERVE_LARGEUR_CODE) / (CHASSE_CODE * taille)));
+  return texte.split("\n").reduce((n, l) => n + lignesRepliees(l, parLigne), 0);
 }
 
 function tailleCode(texte, boite) {
@@ -661,4 +682,5 @@ function frise(pres, d, ctx) {
 module.exports = {
   MOTIFS: { cartes, blocs, chiffres, citation, prompt, decodage, image },
   frise,
+  lignesCode,
 };
